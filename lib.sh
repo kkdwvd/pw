@@ -118,6 +118,10 @@ pw_series_download_mbox()
   local out_file=${2:-mbox}
 
   mbox_url=$(echo "$series_json" | jq -r '.mbox')
+  if [ -z "$mbox_url" ] || [ "$mbox_url" = "null" ]; then
+    echo "Patchwork series JSON did not contain an mbox URL." >&2
+    return 1
+  fi
   pw_curl "$mbox_url" > "$out_file"
 }
 
@@ -192,12 +196,50 @@ pw_curl()
   curl -fsSL "$@"
 }
 
+pw_get_server()
+{
+  local srv="${PW_SERVER_OVERRIDE:-$(git config --get pw.server)}"
+
+  if [ -z "$srv" ]; then
+    echo "Patchwork server is not configured. Set git config pw.server or use -c with a full Patchwork URL." >&2
+    return 1
+  fi
+
+  echo "${srv%/}"
+}
+
+pw_fetch_json()
+{
+  local srv="$1"
+  local path="$2"
+  local json=""
+
+  if [[ "$srv" == */api/* ]]; then
+    pw_curl "$srv/$path"
+    return $?
+  fi
+
+  if json=$(pw_curl "$srv/$path" 2>/dev/null); then
+    printf '%s\n' "$json"
+    return 0
+  fi
+
+  if json=$(pw_curl "$srv/api/1.2/$path" 2>/dev/null); then
+    printf '%s\n' "$json"
+    return 0
+  fi
+
+  echo "Failed to fetch Patchwork metadata: tried $srv/$path and $srv/api/1.2/$path" >&2
+  return 1
+}
+
 mbox_from_series()
 {
-  srv=$(git config --get pw.server)
-  srv=${srv%/} # strip trailing slash
+  srv=$(pw_get_server) || return 1
 
-  series_json=$(curl -s $srv/series/$1/)
+  if ! series_json=$(pw_fetch_json "$srv" "series/$1/"); then
+    return 1
+  fi
 
   pw_series_print_short "$series_json" "$2"
   pw_series_download_mbox "$series_json" mbox.i

@@ -105,6 +105,20 @@ cover_from_url()
   fi
 }
 
+set_pw_server_from_cover_url()
+{
+  local cover="$1"
+
+  PW_SERVER_OVERRIDE=$(printf '%s\n' "$cover" |
+		       sed -n 's#^\(https\?://[^/]*\)/.*#\1#p')
+  if [ -z "$PW_SERVER_OVERRIDE" ]; then
+    echo "Unable to determine Patchwork server from cover URL: $cover" >&2
+    return 1
+  fi
+
+  export PW_SERVER_OVERRIDE
+}
+
 auto_branch="1"
 edits=""
 am_flags=""
@@ -139,6 +153,7 @@ while true; do
   esac
 done
 # Load the info from cover first, it may will populate $series and $merge
+[ ! -z "$cover" ]  && set_pw_server_from_cover_url "$cover"
 [ ! -z "$cover" ]  && ! cover_from_url "$cover" && {
   echo "Unable to determine series from cover URL: $cover" >&2
   echo "Reason: $cover_reason" >&2
@@ -155,8 +170,8 @@ done
 [ ! -z "$mbox" ]   && [ ! -z "$series" ] && usage
 [   -z "$mbox" ]   && [   -z "$series" ] && [ -z "$cover" ] && usage
 [ ! -z "$accept" ] && [ ! -z "$mbox" ]   && usage
-[ ! -z "$series" ] && mbox_from_series $series $min_age
-[ ! -z "$mbox" ]   && mbox_from_url $mbox
+[ ! -z "$series" ] && ! mbox_from_series "$series" "$min_age" && exit 1
+[ ! -z "$mbox" ]   && ! mbox_from_url "$mbox" && exit 1
 [ ! -z "$accept" ] && accept_series $series
 [ ! -z "$no_merge" ] && merge=
 
