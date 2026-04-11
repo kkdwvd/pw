@@ -3,12 +3,14 @@
 #
 # Copyright (C) 2019 Daniel Borkmann <daniel@iogearbox.net>
 
+set -o pipefail
+
 source $(dirname $0)/lib.sh
 
 usage()
 {
   cat <<-EOF
-  usage: pw-apply [-h] [-s SERIES] [-b MBOX] [-P] [-M]
+  usage: pw-apply [-h] [-s SERIES] [-b MBOX] [-c COVER] [-P] [-M]
                   [-a] [-3] [-N] [-e] [-T] [-u BRANCH-BASE]
                   -- [-C] [-a ACKEDBY] [-r REVIEWEDBY] [-t TESTEDBY]
 EOF
@@ -17,7 +19,7 @@ EOF
 
 mbox_from_url()
 {
-  curl $1 | gunzip -f -c > mbox.i
+  pw_curl "$1" | gunzip -f -c > mbox.i
 }
 
 get_cover()
@@ -29,7 +31,7 @@ get_cover()
     return
   fi
 
-  curl -s $link > cover.i
+  pw_curl "$link" > cover.i
   cover_subject=$(echo -e "$cover_json" |
                     jq -r '.name' |
                     sed -e 's/\[.*\] *//')
@@ -51,10 +53,10 @@ set_cover_tags()
   [ "$cover_json" == "null" ] && return
 
   clink=$(echo "$cover_json" | jq -r '.url')
-  link=$(curl -s "$clink" | jq -r '.comments')
+  link=$(pw_curl "$clink" | jq -r '.comments')
   [ "$link" == "null" ] && return
 
-  tags=$(echo -e "$(curl -s $link | jq -r '.[].content')" |
+  tags=$(echo -e "$(pw_curl "$link" | jq -r '.[].content')" |
 	     sed -n '/^\(Ack\|Review\|Test\)ed-[Bb]y:/p')
   export ADD_TAGS="$tags"
 }
@@ -82,9 +84,22 @@ accept_series()
 
 cover_from_url()
 {
-  curl -s $1 | gunzip -f -c > tmp.i
-  series=`grep "href=\"/series" tmp.i|cut -d/ -f3|head -1`
-  cover_url=`grep "href=\"/project/netdevbpf/cover" tmp.i|cut -d\" -f2`
+  if ! pw_curl "$1" | gunzip -f -c > tmp.i; then
+    cover_reason="failed to fetch or decode cover page"
+    return 1
+  fi
+
+  series=$(grep -oE '/series/[0-9]+/' tmp.i |
+	   head -1 |
+	   tr -cd '0-9')
+  cover_url=$(sed -n 's/.*href="\([^"]*\/project\/[^/]*\/cover\/[^"]*\)".*/\1/p' tmp.i |
+	      head -1)
+
+  if [ -z "$series" ]; then
+    cover_reason="fetched page did not contain a Patchwork /series/<id>/ link"
+    return 1
+  fi
+
   if [ -z "$cover_url" ]; then
     merge=
   fi
@@ -124,7 +139,17 @@ while true; do
   esac
 done
 # Load the info from cover first, it may will populate $series and $merge
-[ ! -z "$cover" ]  && cover_from_url $cover
+[ ! -z "$cover" ]  && ! cover_from_url "$cover" && {
+  echo "Unable to determine series from cover URL: $cover" >&2
+  echo "Reason: $cover_reason" >&2
+  exit 1
+}
+
+[ ! -z "$cover" ] && [ -z "$series" ] && {
+  echo "Unable to determine series from cover URL: $cover" >&2
+  echo "Reason: no series ID was extracted from the fetched page" >&2
+  exit 1
+}
 
 [ ! -z "$auto_branch" ] && [ -z "$series" ] && usage
 [ ! -z "$mbox" ]   && [ ! -z "$series" ] && usage

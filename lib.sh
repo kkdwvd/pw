@@ -118,7 +118,7 @@ pw_series_download_mbox()
   local out_file=${2:-mbox}
 
   mbox_url=$(echo "$series_json" | jq -r '.mbox')
-  curl -s "$mbox_url" > $out_file
+  pw_curl "$mbox_url" > "$out_file"
 }
 
 pw_series_print_short()
@@ -186,6 +186,11 @@ pw_series_print_short()
 }
 
 #######################
+
+pw_curl()
+{
+  curl -fsSL "$@"
+}
 
 mbox_from_series()
 {
