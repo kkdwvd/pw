@@ -121,7 +121,8 @@ set_pw_server_from_cover_url()
 
 auto_branch="1"
 edits=""
-am_flags=""
+am_flags="-3 -s"
+#branch="mbox"
 series=""
 accept=""
 merge="1"
@@ -130,6 +131,8 @@ mbox=""
 cover=""
 cover_tags="y"
 mb2q_normalize="y"
+#mb2q_normalize=""
+#auto_branch="1"
 head_old=$(git rev-parse --verify HEAD)
 base=""
 min_age=24
