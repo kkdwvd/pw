@@ -117,7 +117,7 @@ if [ ! -z "$series" ]; then
     git checkout "$target"
 fi
 
-git pull --stat --log --no-edit --no-ff $pull_url
+pw_git_with_user_identity git pull --stat --log --no-edit --no-ff $pull_url
 if [ $? -ne 0 ]; then
     bold "Waiting for conflict resolution..."
     while git status | head -9 | grep "conflicts" >/dev/null; do
@@ -147,7 +147,7 @@ if [ "$significant_lines" -le 1 ]; then
                         /^Please, pull these changes/ {e=1}
                         {if(!e) print}')
 
-    git commit --amend --signoff -F- <<EOF
+    pw_git_with_user_identity git commit --amend --reset-author --allow-empty --signoff -F- <<EOF
 $merge_header
 
 $pull_author says:
@@ -165,7 +165,7 @@ Link: https://patch.msgid.link/$pull_msgid
 EOF
 else
     # Tag has info in it, just use that
-    git commit --amend --signoff -F- <<EOF
+    pw_git_with_user_identity git commit --amend --reset-author --allow-empty --signoff -F- <<EOF
 $merge_header
 
 $pull_author says:
@@ -188,7 +188,7 @@ if [ ! -z "$series" ]; then
     git branch -D $series_branch
 fi
 
-git commit --amend
+pw_git_with_user_identity git commit --amend --reset-author --allow-empty
 
 # Checks
 head_new=$(git rev-parse --verify HEAD)

@@ -227,8 +227,8 @@ else
 fi
 git checkout "$target"
 if [ ! -z "$merge" ]; then
-  git merge --stat --log --no-edit --no-ff $branch
-  git commit --amend --signoff -F- <<EOF
+  pw_git_with_user_identity git merge --stat --log --no-edit --no-ff $branch
+  pw_git_with_user_identity git commit --amend --reset-author --allow-empty --signoff -F- <<EOF
 Merge branch '$branch'
 
 $author says:
@@ -252,7 +252,7 @@ if [ ! -z "$merge" ]; then
   if [ -z "$edits" ] ; then
     echo "Edit merge commit via: git commit --amend"
   else
-    git commit --amend
+    pw_git_with_user_identity git commit --amend --reset-author --allow-empty
   fi
 fi
 

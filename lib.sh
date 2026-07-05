@@ -233,6 +233,39 @@ pw_fetch_json()
   return 1
 }
 
+pw_git_identity()
+{
+  local name email
+
+  name=$(git config --global --includes --get user.name 2>/dev/null ||
+	 git config --get user.name 2>/dev/null ||
+	 true)
+  email=$(git config --global --includes --get user.email 2>/dev/null ||
+	  git config --get user.email 2>/dev/null ||
+	  true)
+
+  [ -n "$name" ] && [ -n "$email" ] || return 1
+  printf '%s\n%s\n' "$name" "$email"
+}
+
+pw_git_with_user_identity()
+{
+  local ident name email
+
+  if ident=$(pw_git_identity); then
+    name=$(printf '%s\n' "$ident" | sed -n '1p')
+    email=$(printf '%s\n' "$ident" | sed -n '2p')
+    GIT_AUTHOR_NAME="$name" \
+    GIT_AUTHOR_EMAIL="$email" \
+    GIT_COMMITTER_NAME="$name" \
+    GIT_COMMITTER_EMAIL="$email" \
+      "$@"
+    return
+  fi
+
+  "$@"
+}
+
 mbox_from_series()
 {
   srv=$(pw_get_server) || return 1
