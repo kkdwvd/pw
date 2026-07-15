@@ -7,6 +7,8 @@ set -o pipefail
 
 source $(dirname $0)/lib.sh
 
+mb2q=$(dirname $0)/quilttools/mb2q
+
 usage()
 {
   cat <<-EOF
@@ -155,6 +157,10 @@ while true; do
     * )  break ;;
   esac
 done
+[ ! -f "$mb2q" ] && {
+    echo "Can't find mb2q tool, did you initialize repo submodules?"
+    exit 1
+}
 # Load the info from cover first, it may will populate $series and $merge
 [ ! -z "$cover" ]  && set_pw_server_from_cover_url "$cover"
 [ ! -z "$cover" ]  && ! cover_from_url "$cover" && {
@@ -203,7 +209,7 @@ fi
 git checkout -b $branch $base
 
 if [ ! -z "$mb2q_normalize" ]; then
-  rm -f mbox.o && mb2q --mboxout mbox.o "$@" mbox.i
+  rm -f mbox.o && $mb2q --no-sob --mboxout mbox.o "$@" mbox.i
 else
   cp mbox.i mbox.o
 fi
