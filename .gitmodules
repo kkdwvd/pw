@@ -1,0 +1,3 @@
+[submodule "quilttools"]
+	path = quilttools
+	url = git@github.com:eddyz87/quilttools.git
