@@ -121,7 +121,7 @@ set_pw_server_from_cover_url()
 
 auto_branch="1"
 edits=""
-am_flags="-3 -s"
+am_flags="-3"
 #branch="mbox"
 series=""
 accept=""
