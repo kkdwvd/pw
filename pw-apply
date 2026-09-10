@@ -84,25 +84,62 @@ accept_series()
 
 cover_from_url()
 {
-  if ! pw_curl "$1" | gunzip -f -c > tmp.i; then
-    cover_reason="failed to fetch or decode cover page"
-    return 1
-  fi
+  local url="$1" srv api proj kind seg id json cover_letter
 
-  series=$(grep -oE '/series/[0-9]+/' tmp.i |
-	   head -1 |
-	   tr -cd '0-9')
-  cover_url=$(sed -n 's/.*href="\([^"]*\/project\/[^/]*\/cover\/[^"]*\)".*/\1/p' tmp.i |
-	      head -1)
+  srv=$(pw_get_server) || return 1
+  srv=${srv%/} # strip trailing slash
+  # The msgid filter needs API 1.2, pw.server may be pinned to an older
+  # version, the unversioned endpoint always serves the newest one
+  api=$(echo "$srv" | sed -E 's|/[0-9]+\.[0-9]+$||')
+  case "$api" in
+    */api ) ;;
+    * ) api="$api/api" ;;
+  esac
+  proj=$(git config --get pw.project)
+
+  # Patchwork only renders the full page for logged in users these days,
+  # so the series can no longer be scraped out of the HTML. Resolve the
+  # URL via the REST API instead, it needs no authentication.
+  case "$url" in
+    *[?\&]series=* )
+      series=$(echo "$url" | sed -n 's/.*[?&]series=\([0-9]*\).*/\1/p') ;;
+    */series/[0-9]* )
+      series=$(echo "$url" | sed -n 's|.*/series/\([0-9]*\).*|\1|p') ;;
+    */patch/* | */cover/* )
+      case "$url" in
+        */patch/* ) kind="patches"; seg="patch" ;;
+        */cover/* ) kind="covers";  seg="cover" ;;
+      esac
+      id=${url##*/$seg/}
+      id=${id%%/*}
+      # message ids come percent encoded out of the browser's URL bar
+      id=${id//%/\\x}
+      id=${id@E}
+      if [[ "$id" =~ ^[0-9]+$ ]]; then
+        json=$(pw_fetch_json "$srv" "$kind/$id/") || {
+          cover_reason="failed to fetch patch or cover metadata"
+          return 1
+        }
+      else
+        json=$(pw_curl -G "$api/$kind/" \
+                    --data-urlencode "project=$proj" \
+                    --data-urlencode "msgid=$id" |
+                 jq --arg msgid "<$id>" '.[] | select(.msgid == $msgid)')
+      fi
+      series=$(echo "$json" | jq -r '.series[0].id // empty' | head -1) ;;
+  esac
 
   if [ -z "$series" ]; then
-    cover_reason="fetched page did not contain a Patchwork /series/<id>/ link"
+    cover_reason="REST API returned no matching series"
     return 1
   fi
 
-  if [ -z "$cover_url" ]; then
-    merge=
-  fi
+  cover_letter=$(pw_fetch_json "$srv" "series/$series/" | jq -r '.cover_letter') || {
+    cover_reason="failed to fetch series metadata"
+    return 1
+  }
+  [ "$cover_letter" == "null" ] && merge=
+  return 0
 }
 
 set_pw_server_from_cover_url()
