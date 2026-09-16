@@ -210,26 +210,20 @@ pw_get_server()
 
 pw_fetch_json()
 {
-  local srv="$1"
+  local srv="${1%/}"
   local path="$2"
-  local json=""
 
-  if [[ "$srv" == */api/* ]]; then
-    pw_curl "$srv/$path"
-    return $?
-  fi
-
-  if json=$(pw_curl "$srv/$path" 2>/dev/null); then
-    printf '%s\n' "$json"
+  # Website routes can return HTTP 200 with HTML. Request metadata only
+  # through the API, preserving an explicitly configured API version.
+  case "$srv" in
+    */api | */api/* ) ;;
+    * ) srv="$srv/api/1.2" ;;
+  esac
+  if pw_curl "$srv/$path"; then
     return 0
   fi
 
-  if json=$(pw_curl "$srv/api/1.2/$path" 2>/dev/null); then
-    printf '%s\n' "$json"
-    return 0
-  fi
-
-  echo "Failed to fetch Patchwork metadata: tried $srv/$path and $srv/api/1.2/$path" >&2
+  echo "Failed to fetch Patchwork metadata: $srv/$path" >&2
   return 1
 }
 

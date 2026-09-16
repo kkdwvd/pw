@@ -105,6 +105,21 @@ patches, multiple people separated by comma:
 
   $ pw-apply -s 132626 -- -t 'Joe Hacker <j@hack.er>' -a 'Joe Hacker <jh@ack.er>, Acker Jon <ack@er.jon>'
 
+Alternatively, pass a full Patchwork patch, cover, or series URL with -c:
+
+  $ pw-apply -c https://patchwork.kernel.org/project/netdevbpf/patch/MESSAGE-ID/
+
+The URL supplies the server and, when present, the project, overriding
+pw.server and pw.project. Legacy URLs without a project use pw.project
+when configured. Metadata is fetched through the REST API, without
+requiring a Patchwork login. For -s, pw.server can be the website root,
+the /api endpoint, or a versioned endpoint such as /api/1.2/.
+
+The URL resolution regression tests use a local HTTP server and temporary
+Git repositories. Run them with Python 3, Bash, Git, curl, and jq installed:
+
+  $ python3 -B -m unittest discover -s tests -v
+
 The pw-apply tool can also handle mboxes directly compressed in gzip or
 uncompressed format:
 
